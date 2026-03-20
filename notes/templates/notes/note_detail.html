@@ -18,5 +18,20 @@
         {% if note.updated_at != note.created_at %} &middot; Updated {{ note.updated_at|date:"M d, Y g:i A" }}{% endif %}
     </div>
     <div style="white-space:pre-wrap; line-height:1.6;">{{ note.content }}</div>
+
+    {% with linked=note.links.all %}
+    {% if linked %}
+    <div style="margin-top:1.5rem; padding-top:1rem; border-top:1px solid #eee;">
+        <div style="font-size:0.78rem; font-weight:600; color:#aaa; letter-spacing:0.05em; margin-bottom:0.6rem;">CONNECTIONS</div>
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+            {% for ln in linked %}
+            <a href="{% url 'note_detail' ln.pk %}" style="background:#f0f7ff; color:#3498db; border:1px solid #bde0ff; border-radius:12px; padding:0.2rem 0.75rem; font-size:0.85rem; text-decoration:none;">
+                {{ ln.title }}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    {% endwith %}
 </div>
 {% endblock %}
