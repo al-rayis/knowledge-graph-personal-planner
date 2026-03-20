@@ -1,0 +1,265 @@
+{% extends "notes/base.html" %}
+
+{% block extra_head %}
+<style>
+  body { background: #0d1117; }
+  .graph-container {
+    position: fixed;
+    top: 56px; left: 0; right: 0; bottom: 0;
+    background: #0d1117;
+    overflow: hidden;
+  }
+  #graph-svg {
+    width: 100%; height: 100%;
+  }
+  .node circle {
+    cursor: pointer;
+    transition: r 0.2s;
+  }
+  .node text {
+    fill: #c9d1d9;
+    font-size: 12px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .link {
+    stroke: #30363d;
+    stroke-width: 1.5px;
+    transition: stroke 0.2s;
+  }
+  .link.highlighted { stroke: #58a6ff; stroke-width: 2.5px; }
+  .node.dimmed circle { opacity: 0.15; }
+  .node.dimmed text { opacity: 0.1; }
+  .link.dimmed { opacity: 0.05; }
+
+  /* Side panel */
+  #note-panel {
+    position: fixed;
+    top: 56px; right: -360px;
+    width: 340px; bottom: 0;
+    background: #161b22;
+    border-left: 1px solid #30363d;
+    padding: 1.5rem;
+    overflow-y: auto;
+    transition: right 0.3s ease;
+    z-index: 10;
+  }
+  #note-panel.open { right: 0; }
+  #note-panel h2 { color: #e6edf3; font-size: 1.1rem; margin-bottom: 0.5rem; }
+  #note-panel .preview { color: #8b949e; font-size: 0.875rem; line-height: 1.5; }
+  #note-panel .panel-links { margin-top: 1rem; }
+  #note-panel .panel-links a {
+    display: block; color: #58a6ff; font-size: 0.85rem;
+    text-decoration: none; padding: 0.2rem 0;
+  }
+  #note-panel .panel-links a:hover { text-decoration: underline; }
+  #panel-close {
+    position: absolute; top: 1rem; right: 1rem;
+    background: none; border: none; color: #8b949e;
+    font-size: 1.2rem; cursor: pointer;
+  }
+  #panel-open-btn {
+    display: inline-block; margin-top: 1rem;
+    background: #238636; color: #fff; padding: 0.4rem 0.9rem;
+    border-radius: 6px; text-decoration: none; font-size: 0.85rem;
+  }
+
+  /* Controls */
+  #graph-controls {
+    position: fixed; bottom: 1.5rem; left: 1.5rem;
+    display: flex; gap: 0.5rem; z-index: 10;
+  }
+  .ctrl-btn {
+    background: #161b22; border: 1px solid #30363d;
+    color: #8b949e; width: 36px; height: 36px;
+    border-radius: 6px; cursor: pointer; font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ctrl-btn:hover { color: #e6edf3; border-color: #58a6ff; }
+
+  /* Legend */
+  #legend {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 6px; padding: 0.75rem 1rem;
+    color: #8b949e; font-size: 0.78rem; z-index: 10;
+  }
+  #legend div { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
+  #legend span.dot {
+    display: inline-block; border-radius: 50%;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="graph-container">
+  <svg id="graph-svg">
+    <defs>
+      <radialGradient id="glow-teal" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#79c0ff" stop-opacity="0.9"/>
+        <stop offset="100%" stop-color="#388bfd" stop-opacity="0.3"/>
+      </radialGradient>
+      <radialGradient id="glow-purple" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#d2a8ff" stop-opacity="0.9"/>
+        <stop offset="100%" stop-color="#8957e5" stop-opacity="0.3"/>
+      </radialGradient>
+      <filter id="blur-glow">
+        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+        <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <g id="graph-root"></g>
+  </svg>
+
+  <!-- Side Panel -->
+  <div id="note-panel">
+    <button id="panel-close">✕</button>
+    <h2 id="panel-title"></h2>
+    <p id="panel-preview" class="preview"></p>
+    <div class="panel-links" id="panel-connections"></div>
+    <a id="panel-open-btn" href="#">Open note →</a>
+  </div>
+
+  <!-- Controls -->
+  <div id="graph-controls">
+    <button class="ctrl-btn" id="zoom-in" title="Zoom in">+</button>
+    <button class="ctrl-btn" id="zoom-out" title="Zoom out">−</button>
+    <button class="ctrl-btn" id="zoom-reset" title="Reset">⟳</button>
+  </div>
+
+  <!-- Legend -->
+  <div id="legend">
+    <div><span class="dot" style="width:10px;height:10px;background:#388bfd;"></span> Isolated note</div>
+    <div><span class="dot" style="width:14px;height:14px;background:#8957e5;"></span> Connected note</div>
+    <div><span class="dot" style="width:18px;height:18px;background:#d2a8ff;"></span> Hub note</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script>
+(async () => {
+  const data = await fetch("{% url 'note_graph_data' %}").then(r => r.json());
+
+  const svg = d3.select("#graph-svg");
+  const root = d3.select("#graph-root");
+  const W = () => svg.node().clientWidth;
+  const H = () => svg.node().clientHeight;
+
+  // Zoom
+  const zoom = d3.zoom().scaleExtent([0.1, 4]).on("zoom", e => root.attr("transform", e.transform));
+  svg.call(zoom);
+
+  document.getElementById("zoom-in").onclick = () => svg.transition().call(zoom.scaleBy, 1.3);
+  document.getElementById("zoom-out").onclick = () => svg.transition().call(zoom.scaleBy, 0.77);
+  document.getElementById("zoom-reset").onclick = () =>
+    svg.transition().call(zoom.transform, d3.zoomIdentity.translate(W()/2, H()/2));
+
+  // Node radius by link count
+  const radius = d => d.link_count === 0 ? 7 : d.link_count < 3 ? 10 : d.link_count < 6 ? 14 : 18;
+  const nodeColor = d => d.link_count === 0 ? "#388bfd" : d.link_count < 3 ? "#8957e5" : "#d2a8ff";
+  const glowColor = d => d.link_count === 0 ? "#388bfd" : "#8957e5";
+
+  // Simulation
+  const sim = d3.forceSimulation(data.nodes)
+    .force("link", d3.forceLink(data.edges).id(d => d.id).distance(120).strength(0.5))
+    .force("charge", d3.forceManyBody().strength(-300))
+    .force("center", d3.forceCenter(0, 0))
+    .force("collision", d3.forceCollide(d => radius(d) + 20));
+
+  // Links
+  const link = root.append("g")
+    .selectAll("line")
+    .data(data.edges)
+    .join("line")
+    .attr("class", "link");
+
+  // Nodes
+  const node = root.append("g")
+    .selectAll("g")
+    .data(data.nodes)
+    .join("g")
+    .attr("class", "node")
+    .call(d3.drag()
+      .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+      .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
+      .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; })
+    );
+
+  // Glow halo
+  node.append("circle")
+    .attr("r", d => radius(d) * 1.8)
+    .attr("fill", d => glowColor(d))
+    .attr("opacity", 0.12)
+    .attr("filter", "url(#blur-glow)");
+
+  // Main circle
+  node.append("circle")
+    .attr("r", d => radius(d))
+    .attr("fill", d => nodeColor(d))
+    .attr("opacity", 0.9)
+    .attr("stroke", "#0d1117")
+    .attr("stroke-width", 1.5);
+
+  // Labels
+  node.append("text")
+    .attr("dy", d => radius(d) + 14)
+    .attr("text-anchor", "middle")
+    .text(d => d.title.length > 20 ? d.title.slice(0, 18) + "…" : d.title);
+
+  // Hover highlight
+  const connectedIds = new Set();
+  node.on("mouseover", (e, d) => {
+    connectedIds.clear();
+    connectedIds.add(d.id);
+    data.edges.forEach(l => {
+      if (l.source.id === d.id) connectedIds.add(l.target.id);
+      if (l.target.id === d.id) connectedIds.add(l.source.id);
+    });
+    node.classed("dimmed", n => !connectedIds.has(n.id));
+    link.classed("dimmed", l => !(connectedIds.has(l.source.id) && connectedIds.has(l.target.id)));
+    link.classed("highlighted", l => connectedIds.has(l.source.id) && connectedIds.has(l.target.id) && l.source.id !== l.target.id);
+  })
+  .on("mouseout", () => {
+    node.classed("dimmed", false);
+    link.classed("dimmed", false).classed("highlighted", false);
+  });
+
+  // Click = open panel
+  node.on("click", (e, d) => {
+    e.stopPropagation();
+    const panel = document.getElementById("note-panel");
+    document.getElementById("panel-title").textContent = d.title;
+    document.getElementById("panel-preview").textContent = d.preview || "No content.";
+    document.getElementById("panel-open-btn").href = `/notes/${d.id}/`;
+    // Connected notes
+    const connected = data.edges
+      .filter(l => l.source.id === d.id || l.target.id === d.id)
+      .map(l => l.source.id === d.id ? l.target : l.source);
+    const connBox = document.getElementById("panel-connections");
+    if (connected.length) {
+      connBox.innerHTML = `<p style="color:#8b949e;font-size:0.78rem;margin-bottom:0.4rem;">CONNECTIONS (${connected.length})</p>` +
+        connected.map(n => `<a href="/notes/${n.id}/">→ ${n.title}</a>`).join("");
+    } else {
+      connBox.innerHTML = `<p style="color:#8b949e;font-size:0.78rem;">No connections yet.</p>`;
+    }
+    panel.classList.add("open");
+  });
+
+  // Close panel on canvas click
+  svg.on("click", () => document.getElementById("note-panel").classList.remove("open"));
+  document.getElementById("panel-close").onclick = () =>
+    document.getElementById("note-panel").classList.remove("open");
+
+  // Simulation tick
+  sim.on("tick", () => {
+    link
+      .attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+      .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+    node.attr("transform", d => `translate(${d.x},${d.y})`);
+  });
+
+  // Center on load
+  svg.call(zoom.transform, d3.zoomIdentity.translate(W()/2, H()/2));
+})();
+</script>
+{% endblock %}
