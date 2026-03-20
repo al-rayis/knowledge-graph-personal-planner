@@ -1,0 +1,17 @@
+{% extends "notes/base.html" %}
+
+{% block content %}
+<div style="margin-bottom:1rem;">
+    <a href="{% url 'note_detail' note.pk %}" style="color:#3498db; text-decoration:none;">&larr; Back</a>
+</div>
+
+<div style="background:#fff; border-radius:6px; padding:1.5rem; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+    <h1 style="margin-bottom:0.75rem;">Delete Note</h1>
+    <p style="margin-bottom:1.25rem;">Are you sure you want to delete "<strong>{{ note.title }}</strong>"? This cannot be undone.</p>
+    <form method="post" style="display:flex; gap:0.5rem;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Delete</button>
+        <a href="{% url 'note_detail' note.pk %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

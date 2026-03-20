@@ -1,0 +1,22 @@
+{% extends "notes/base.html" %}
+
+{% block content %}
+<div style="margin-bottom:1rem;">
+    <a href="{% url 'note_list' %}" style="color:#3498db; text-decoration:none;">&larr; All Notes</a>
+</div>
+
+<div style="background:#fff; border-radius:6px; padding:1.5rem; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1rem;">
+        <h1 style="font-size:1.5rem;">{{ note.title }}</h1>
+        <div style="display:flex; gap:0.5rem;">
+            <a href="{% url 'note_edit' note.pk %}" class="btn btn-primary">Edit</a>
+            <a href="{% url 'note_delete' note.pk %}" class="btn btn-danger">Delete</a>
+        </div>
+    </div>
+    <div style="color:#666; font-size:0.8rem; margin-bottom:1rem;">
+        Created {{ note.created_at|date:"M d, Y g:i A" }}
+        {% if note.updated_at != note.created_at %} &middot; Updated {{ note.updated_at|date:"M d, Y g:i A" }}{% endif %}
+    </div>
+    <div style="white-space:pre-wrap; line-height:1.6;">{{ note.content }}</div>
+</div>
+{% endblock %}
