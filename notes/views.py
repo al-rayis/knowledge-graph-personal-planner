@@ -89,10 +89,13 @@ def note_graph_data(request):
         }
         for n in notes
     ]
+    node_ids = {n.pk for n in notes}
     edges = []
     seen = set()
     for n in notes:
         for linked in n.links.all():
+            if linked.pk not in node_ids:
+                continue
             key = tuple(sorted([n.pk, linked.pk]))
             if key not in seen:
                 edges.append({'source': n.pk, 'target': linked.pk})
