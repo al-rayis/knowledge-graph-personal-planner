@@ -12,7 +12,17 @@
         {% for field in form %}
         <div class="form-group">
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% if field.name == 'links' %}
+            <div style="border:1px solid #ccc; border-radius:4px; padding:0.5rem 0.75rem; max-height:160px; overflow-y:auto; background:#fff; display:flex; flex-wrap:wrap; gap:0.4rem;">
+                {% for choice in field %}
+                <label style="display:flex; align-items:center; gap:0.3rem; background:#f0f7ff; border:1px solid #bde0ff; border-radius:12px; padding:0.2rem 0.6rem; font-size:0.85rem; cursor:pointer; font-weight:400;">
+                    {{ choice.tag }} {{ choice.choice_label }}
+                </label>
+                {% endfor %}
+            </div>
+            {% else %}
             {{ field }}
+            {% endif %}
             {% if field.errors %}
                 <div style="color:#e74c3c; font-size:0.85rem; margin-top:0.25rem;">{{ field.errors|join:", " }}</div>
             {% endif %}
