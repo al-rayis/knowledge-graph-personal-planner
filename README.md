@@ -1,6 +1,6 @@
 # Knowledge Graph Personal Planner
 
-A personal productivity app built with Django that combines note-taking, scheduling, and an interactive knowledge graph to visualize connections between your notes.
+A personal planner built with Django that combines note-taking, scheduling, and an interactive knowledge graph to visualize connections between your notes.
 
 ## Features
 
@@ -25,7 +25,7 @@ A personal productivity app built with Django that combines note-taking, schedul
 ### Installation
 
 ```bash
-git clone https://github.com/Abdelrhman-Rayis/knowledge-graph-personal-planner.git
+git clone https://github.com/al-rayis/knowledge-graph-personal-planner.git
 cd knowledge-graph-personal-planner
 
 python3 -m venv venv
